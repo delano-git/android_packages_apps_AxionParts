@@ -17,16 +17,18 @@
 package com.android.axion.axionparts.ui.screens
 
 import android.app.Activity
-import android.app.ActivityManager
-import android.content.Context
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,10 +39,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
@@ -53,8 +58,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,13 +77,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.axion.compose.preferences.ClickablePreference
+import com.android.axion.compose.preferences.ListPreference
 import com.android.axion.compose.preferences.LocalPreferencePosition
 import com.android.axion.compose.preferences.PreferenceGroup
 import com.android.axion.compose.preferences.PreferencePosition
+import com.android.axion.compose.preferences.SecureSettingSwitch
 import com.android.axion.compose.preferences.SwitchPreference
 import com.android.axion.compose.preferences.preferenceShape
 import com.android.axion.axionparts.R
@@ -93,15 +103,129 @@ import com.android.axion.axionparts.ui.theme.MaxContentWidth
 
 private const val TAG = "PlayIntegrityFix"
 private const val PIF_CONFIG_KEY = "spoof_pif_config"
+private const val PIF_PHOTOS_KEY = "spoof_pif_photos"
+private const val PIF_SERIES_KEY = "spoof_pif_series"
 private const val PIF_CONFIG_NAME = "pif.json"
 private const val GOOGLE_URL = "https://developer.android.com"
 private const val FLASH_URL = "https://flash.android.com"
 private const val FLASH_API = "https://content-flashstation-pa.googleapis.com/v1/builds"
 private const val PIXEL_BULLETIN_URL = "https://source.android.com/docs/security/bulletin/pixel"
-private const val VENDING_PACKAGE = "com.android.vending"
-private const val GMS_PACKAGE = "com.google.android.gms"
-private const val GPHOTOS_PACKAGE = "com.google.android.apps.photos"
+private const val KEY_VENDING_BUILD = "spoofVendingBuild"
+private const val KEY_VERBOSE_LOGS = "verboseLogs"
+private const val DEFAULT_VERBOSE_LOGS = "0"
 
+private val VERSIONS_REGEX =
+    Regex("""(?:https://developer\.android\.com)?/about/versions/(\d+)""")
+private val DEVICE_ROW_REGEX = Regex(
+    """<tr id="([^"]+)">\s*<td[^>]*>([^<]+)</td>""",
+    RegexOption.DOT_MATCHES_ALL
+)
+private val API_KEY_REGEX = Regex("""AIza[0-9A-Za-z_-]{35}""")
+
+private val PRESERVED_KEYS = listOf(
+    "spoofBuild", "spoofProps", "spoofProvider", "spoofSignature",
+    KEY_VENDING_BUILD, "spoofVendingSdk", "DEBUG", KEY_VERBOSE_LOGS
+)
+
+private val DEFAULT_SPOOF_FLAGS = linkedMapOf(
+    "spoofBuild" to "true",
+    "spoofProps" to "true",
+    "spoofProvider" to "false",
+    "spoofSignature" to "false",
+    KEY_VENDING_BUILD to "true",
+    "spoofVendingSdk" to "false",
+    "DEBUG" to "false"
+)
+
+private fun JSONObject.putDefaultSpoofFlags(): JSONObject = apply {
+    DEFAULT_SPOOF_FLAGS.forEach { (key, value) -> if (!has(key)) put(key, value) }
+}
+
+private fun isTrue(value: String) = value == "1" || value.equals("true", ignoreCase = true)
+
+enum class PixelSeries(
+    val id: String,
+    val badge: String,
+    val chipLabel: String,
+    val titleRes: Int,
+    val devices: List<String>
+) {
+    ALL(
+        id = "all",
+        badge = "All",
+        chipLabel = "",
+        titleRes = R.string.pixel_series_all,
+        devices = emptyList()
+    ),
+    PIXEL_6(
+        id = "6",
+        badge = "6",
+        chipLabel = "Pixel 6",
+        titleRes = R.string.pixel_series_6,
+        devices = listOf("oriole", "raven", "bluejay")
+    ),
+    PIXEL_7(
+        id = "7",
+        badge = "7",
+        chipLabel = "Pixel 7",
+        titleRes = R.string.pixel_series_7,
+        devices = listOf("panther", "cheetah", "lynx", "felix", "tangorpro")
+    ),
+    PIXEL_8(
+        id = "8",
+        badge = "8",
+        chipLabel = "Pixel 8",
+        titleRes = R.string.pixel_series_8,
+        devices = listOf("shiba", "husky", "akita")
+    ),
+    PIXEL_9(
+        id = "9",
+        badge = "9",
+        chipLabel = "Pixel 9",
+        titleRes = R.string.pixel_series_9,
+        devices = listOf("tokay", "caiman", "komodo", "comet", "tegu")
+    ),
+    PIXEL_10(
+        id = "10",
+        badge = "10",
+        chipLabel = "Pixel 10",
+        titleRes = R.string.pixel_series_10,
+        devices = listOf("frankel", "blazer", "mustang", "rango", "stallion")
+    );
+
+    companion object {
+        fun fromId(id: String?): PixelSeries =
+            entries.firstOrNull { it.id == id } ?: ALL
+    }
+}
+
+private val DEVICE_MODEL_MAP = mapOf(
+    "oriole" to "Pixel 6",
+    "raven" to "Pixel 6 Pro",
+    "bluejay" to "Pixel 6a",
+    "panther" to "Pixel 7",
+    "cheetah" to "Pixel 7 Pro",
+    "lynx" to "Pixel 7a",
+    "felix" to "Pixel Fold",
+    "tangorpro" to "Pixel Tablet",
+    "shiba" to "Pixel 8",
+    "husky" to "Pixel 8 Pro",
+    "akita" to "Pixel 8a",
+    "tokay" to "Pixel 9",
+    "caiman" to "Pixel 9 Pro",
+    "komodo" to "Pixel 9 Pro XL",
+    "comet" to "Pixel 9 Pro Fold",
+    "tegu" to "Pixel 9a",
+    "frankel" to "Pixel 10",
+    "blazer" to "Pixel 10 Pro",
+    "mustang" to "Pixel 10 Pro XL",
+    "rango" to "Pixel 10 Pro Fold",
+    "stallion" to "Pixel 10a",
+    "cubs" to "Pixel 11",
+    "grizzly" to "Pixel 11 Pro",
+    "kodiak" to "Pixel 11 Pro XL",
+    "yogi" to "Pixel 11 Pro Fold",
+)
 data class ConfigFileState(
     val fileName: String,
     val exists: Boolean,
@@ -151,17 +275,37 @@ fun PlayIntegrityFixContent(
     var configFiles by remember { mutableStateOf(listOf<ConfigFileState>()) }
     var activeConfig by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showSeriesDialog by remember { mutableStateOf(false) }
+    var selectedSeries by remember {
+        mutableStateOf(
+            PixelSeries.fromId(Settings.Secure.getString(context.contentResolver, PIF_SERIES_KEY))
+        )
+    }
     var deleteTargetFile by remember { mutableStateOf("") }
     var isFetching by remember { mutableStateOf(false) }
     var fetchStatus by remember { mutableStateOf("") }
-
     fun readCurrentConfig(): Map<String, String> {
         val content = Settings.Secure.getString(context.contentResolver, PIF_CONFIG_KEY)
             ?: return emptyMap()
         return try {
-            val json = JSONObject(content)
+            val trimmed = content.trim()
+            if (trimmed.isEmpty()) return emptyMap()
             val result = mutableMapOf<String, String>()
-            json.keys().forEach { key -> result[key] = json.optString(key, "") }
+            if (trimmed.startsWith("{")) {
+                val json = JSONObject(trimmed)
+                json.keys().forEach { key -> result[key] = json.optString(key, "") }
+            } else {
+                trimmed.lines().forEach { line ->
+                    val l = line.trim()
+                    if (l.isNotEmpty() && !l.startsWith("#") && !l.startsWith("//")) {
+                        val eq = l.indexOf('=')
+                        if (eq > 0) {
+                            result[l.substring(0, eq).trim()] =
+                                l.substring(eq + 1).substringBefore('#').trim()
+                        }
+                    }
+                }
+            }
             result
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse config: ${e.message}")
@@ -180,63 +324,44 @@ fun PlayIntegrityFixContent(
         refreshStatus()
     }
 
-    fun restartTargetPackages(includePhotos: Boolean = false) {
-        try {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            am.forceStopPackage(GMS_PACKAGE)
-            am.forceStopPackage(VENDING_PACKAGE)
-            if (includePhotos) {
-                am.forceStopPackage(GPHOTOS_PACKAGE)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to restart target packages: ${e.message}")
-        }
-    }
-
-    fun updateConfig(key: String, value: Any) {
+    fun updateConfigFlag(key: String, value: String) {
         try {
             val existing = Settings.Secure.getString(context.contentResolver, PIF_CONFIG_KEY)
-            val json = try { JSONObject(existing ?: "") } catch (e: Exception) { JSONObject() }
+            if (existing.isNullOrBlank()) {
+                Toast.makeText(context, context.getString(R.string.no_config_loaded), Toast.LENGTH_SHORT).show()
+                return
+            }
+            val json = JSONObject(normalizePifPayload(existing))
             json.put(key, value)
             Settings.Secure.putString(context.contentResolver, PIF_CONFIG_KEY, json.toString(2))
-            restartTargetPackages(includePhotos = key == "spoofPhotos")
             refreshStatus()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to update config", e)
+            Log.e(TAG, "Failed to update $key", e)
             Toast.makeText(context, context.getString(R.string.failed_to_update, e.message ?: ""), Toast.LENGTH_SHORT).show()
         }
     }
     
-    fun fetchPixelBetaPif() {
+    fun fetchPixelBetaPif(series: PixelSeries = selectedSeries) {
         scope.launch {
             isFetching = true
             fetchStatus = context.getString(R.string.fetching)
             
             try {
                 val result = withContext(Dispatchers.IO) {
-                    fetchPifFromGoogle()
+                    fetchPifFromGoogle(series)
                 }
-                
                 when (result) {
                     is PifFetchResult.Success -> {
                         val existing = readCurrentConfig()
-                        val preservedKeys = listOf(
-                            "spoofBuild", "spoofProps", "spoofProvider", "spoofSignature",
-                            "spoofVendingBuild", "spoofVendingSdk", "spoofPhotos", "DEBUG", "verboseLogs"
-                        )
-                        preservedKeys.forEach { key ->
-                            existing[key]?.let { value ->
-                                if (!result.pifData.has(key)) {
-                                    result.pifData.put(key, value)
-                                }
-                            }
+                        PRESERVED_KEYS.forEach { key ->
+                            existing[key]?.let { value -> result.pifData.put(key, value) }
                         }
+                        result.pifData.putDefaultSpoofFlags()
                         Settings.Secure.putString(
                             context.contentResolver,
                             PIF_CONFIG_KEY,
                             result.pifData.toString(2)
                         )
-                        restartTargetPackages()
                         Toast.makeText(context, context.getString(R.string.fetched_model, result.model), Toast.LENGTH_SHORT).show()
                         fetchStatus = ""
                         refreshStatus()
@@ -268,8 +393,6 @@ fun PlayIntegrityFixContent(
 
                     val normalized = normalizePifPayload(raw)
                     Settings.Secure.putString(context.contentResolver, PIF_CONFIG_KEY, normalized)
-
-                    restartTargetPackages()
                     Toast.makeText(context, context.getString(R.string.imported_as, PIF_CONFIG_NAME), Toast.LENGTH_SHORT).show()
                     refreshStatus()
                 } catch (e: Exception) {
@@ -290,7 +413,6 @@ fun PlayIntegrityFixContent(
                     onClick = {
                         try {
                             Settings.Secure.putString(context.contentResolver, PIF_CONFIG_KEY, null)
-                            restartTargetPackages(includePhotos = true)
                             Toast.makeText(context, context.getString(R.string.deleted_file, deleteTargetFile), Toast.LENGTH_SHORT).show()
                             refreshStatus()
                         } catch (e: Exception) {
@@ -305,6 +427,52 @@ fun PlayIntegrityFixContent(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false; deleteTargetFile = "" }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+    if (showSeriesDialog) {
+        AlertDialog(
+            onDismissRequest = { showSeriesDialog = false },
+            title = { Text(stringResource(R.string.select_pixel_series)) },
+            text = {
+                Column(modifier = Modifier.selectableGroup()) {
+                    PixelSeries.entries.forEach { series ->
+                        val isSelected = series == selectedSeries
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedSeries = series
+                                        Settings.Secure.putString(
+                                            context.contentResolver,
+                                            PIF_SERIES_KEY,
+                                            series.id
+                                        )
+                                        showSeriesDialog = false
+                                    },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = isSelected, onClick = null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(series.titleRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSeriesDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -371,26 +539,63 @@ fun PlayIntegrityFixContent(
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
-                Button(
-                    onClick = { fetchPixelBetaPif() },
-                    enabled = !isFetching,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isFetching) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
+                    Button(
+                        onClick = { fetchPixelBetaPif(selectedSeries) },
+                        enabled = !isFetching,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(fetchStatus.ifEmpty { stringResource(R.string.fetching) })
-                    } else {
-                        Icon(Icons.Default.CloudDownload, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.fetch_pixel_beta))
+                    ) {
+                        if (isFetching) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(fetchStatus.ifEmpty { stringResource(R.string.fetching) })
+                        } else {
+                            Icon(Icons.Default.CloudDownload, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (selectedSeries == PixelSeries.ALL) {
+                                    stringResource(R.string.fetch_pixel_beta)
+                                } else {
+                                    stringResource(R.string.fetch_pixel_beta_series, selectedSeries.chipLabel)
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    FilledTonalButton(
+                        onClick = { showSeriesDialog = true },
+                        enabled = !isFetching,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    ) {
+                        Text(
+                            text = selectedSeries.badge,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            Icons.Default.ArrowDropDown,
+                            contentDescription = stringResource(R.string.select_pixel_series),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -400,22 +605,101 @@ fun PlayIntegrityFixContent(
 
         val activeConfigFile = configFiles.find { it.isActive }
 
-        val isSpoofPhotos = activeConfigFile?.data?.get("spoofPhotos")?.let {
-            it == "true" || it == "1"
-        } ?: false
-
-        SwitchPreference(
+        SecureSettingSwitch(
+            settingKey = PIF_PHOTOS_KEY,
             title = stringResource(R.string.spoof_google_photos),
             summary = stringResource(R.string.unlimited_backup),
             icon = Icons.Default.Image,
-            checked = isSpoofPhotos,
-            onCheckedChange = { checked ->
-                updateConfig("spoofPhotos", checked.toString())
-            },
+            defaultValue = true,
             position = PreferencePosition.Single,
         )
 
         if (activeConfigFile != null) {
+            fun flagValue(key: String): Boolean =
+                isTrue(activeConfigFile.data[key] ?: DEFAULT_SPOOF_FLAGS[key] ?: "false")
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PreferenceGroup(
+                title = stringResource(R.string.pif_flags_title),
+                collapsible = true,
+                initiallyExpanded = false,
+            ) {
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_spoof_build_title),
+                        summary = stringResource(R.string.pif_flag_spoof_build_summary),
+                        checked = flagValue("spoofBuild"),
+                        onCheckedChange = { updateConfigFlag("spoofBuild", it.toString()) },
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_spoof_props_title),
+                        summary = stringResource(R.string.pif_flag_spoof_props_summary),
+                        checked = flagValue("spoofProps"),
+                        onCheckedChange = { updateConfigFlag("spoofProps", it.toString()) },
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_spoof_provider_title),
+                        summary = stringResource(R.string.pif_flag_spoof_provider_summary),
+                        checked = flagValue("spoofProvider"),
+                        onCheckedChange = { updateConfigFlag("spoofProvider", it.toString()) },
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_spoof_signature_title),
+                        summary = stringResource(R.string.pif_flag_spoof_signature_summary),
+                        checked = flagValue("spoofSignature"),
+                        onCheckedChange = { updateConfigFlag("spoofSignature", it.toString()) },
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_spoof_vending_build_title),
+                        summary = stringResource(R.string.pif_flag_spoof_vending_build_summary),
+                        checked = flagValue(KEY_VENDING_BUILD),
+                        onCheckedChange = { updateConfigFlag(KEY_VENDING_BUILD, it.toString()) },
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_spoof_vending_sdk_title),
+                        summary = stringResource(R.string.pif_flag_spoof_vending_sdk_summary),
+                        checked = flagValue("spoofVendingSdk"),
+                        enabled = !flagValue(KEY_VENDING_BUILD),
+                        onCheckedChange = { updateConfigFlag("spoofVendingSdk", it.toString()) },
+                    )
+                }
+                item {
+                    SwitchPreference(
+                        title = stringResource(R.string.pif_flag_debug_title),
+                        summary = stringResource(R.string.pif_flag_debug_summary),
+                        checked = flagValue("DEBUG"),
+                        onCheckedChange = { updateConfigFlag("DEBUG", it.toString()) },
+                    )
+                }
+                item {
+                    val verboseOptions = listOf(
+                        "0" to stringResource(R.string.pif_verbose_logs_off),
+                        "1" to stringResource(R.string.pif_verbose_logs_basic),
+                        "2" to stringResource(R.string.pif_verbose_logs_detailed),
+                        "3" to stringResource(R.string.pif_verbose_logs_full),
+                    )
+                    val storedVerbose = activeConfigFile.data[KEY_VERBOSE_LOGS] ?: DEFAULT_VERBOSE_LOGS
+                    val verboseVal = if (verboseOptions.any { it.first == storedVerbose }) storedVerbose else DEFAULT_VERBOSE_LOGS
+                    ListPreference(
+                        title = stringResource(R.string.pif_flag_verbose_logs_title),
+                        options = verboseOptions,
+                        value = verboseVal,
+                        onValueChange = { updateConfigFlag(KEY_VERBOSE_LOGS, it) },
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             PreferenceGroup(
@@ -562,60 +846,66 @@ private sealed class PifFetchResult {
 
 private fun normalizePifPayload(raw: String): String {
     val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return "{}"
-    if (trimmed.startsWith("{")) return trimmed
-    val json = JSONObject()
-    trimmed.lines().forEach { line ->
-        val stripped = line.trim()
-        if (stripped.isEmpty() || stripped.startsWith("#") || stripped.startsWith("//")) return@forEach
-        val eq = stripped.indexOf('=')
-        if (eq > 0) {
-            val key = stripped.substring(0, eq).trim()
-            val value = stripped.substring(eq + 1).trim().substringBefore('#').trim()
-            if (key.isNotEmpty()) json.put(key, value)
+    require(trimmed.isNotEmpty()) { "Config file is empty" }
+
+    val json = if (trimmed.startsWith("{")) {
+        JSONObject(trimmed)
+    } else {
+        JSONObject().apply {
+            trimmed.lines().forEach { line ->
+                val stripped = line.trim()
+                if (stripped.isEmpty() || stripped.startsWith("#") || stripped.startsWith("//")) return@forEach
+                val eq = stripped.indexOf('=')
+                if (eq > 0) {
+                    val key = stripped.substring(0, eq).trim()
+                    val value = stripped.substring(eq + 1).trim().substringBefore('#').trim()
+                    if (key.isNotEmpty()) put(key, value)
+                }
+            }
         }
     }
+
+    require(json.length() > 0) { "Config file has no valid entries" }
     return json.toString(2)
 }
 
-private fun fetchPifFromGoogle(): PifFetchResult {
+private fun parseDeviceTable(html: String): List<Triple<String, String, String>> {
+    val devices = mutableListOf<Triple<String, String, String>>()
+    val seen = mutableSetOf<String>()
+    DEVICE_ROW_REGEX.findAll(html).forEach { match ->
+        val device = match.groupValues[1]
+        if (!seen.add(device)) return@forEach
+        val model = match.groupValues[2].trim().ifEmpty { device }
+        devices.add(Triple(model, "${device}_beta", device))
+    }
+    return devices
+}
+
+private fun extractFlashApiKey(html: String): String? {
+    val clientConfig = Regex("""data-client-config="([^"]*)"""").find(html)?.groupValues?.get(1)
+    return clientConfig?.let { API_KEY_REGEX.find(it)?.value }
+        ?: API_KEY_REGEX.find(html)?.value
+}
+
+private data class CandidateBuild(
+    val model: String,
+    val product: String,
+    val device: String,
+    val id: String,
+    val incremental: String,
+    val release: String,
+    val trackId: String,
+    val isCanary: Boolean,
+    val isActive: Boolean
+)
+
+private fun fetchDeviceBuilds(
+    model: String,
+    product: String,
+    device: String,
+    apiKey: String
+): List<CandidateBuild> {
     return try {
-        Log.d(TAG, "Fetching Pixel Canary metadata...")
-
-        val versionsHtml = URL("$GOOGLE_URL/about/versions").readText(StandardCharsets.UTF_8)
-        val latestVersion = Regex("""(?:https://developer\.android\.com)?/about/versions/(\d+)""")
-            .findAll(versionsHtml)
-            .map { it.groupValues[1].toInt() }
-            .toSortedSet()
-            .maxOrNull()
-            ?: return PifFetchResult.Error("No Android version pages found")
-
-        val latestHtml = URL("$GOOGLE_URL/about/versions/$latestVersion").readText(StandardCharsets.UTF_8)
-        val qprPath = Regex("""href="(/about/versions/$latestVersion/qpr(\d+)/download-ota)"""")
-            .findAll(latestHtml)
-            .map { it.groupValues[2].toInt() to it.groupValues[1] }
-            .maxByOrNull { it.first }
-            ?.second
-            ?: return PifFetchResult.Error("No QPR download page found")
-
-        val fiHtml = URL("$GOOGLE_URL$qprPath").readText(StandardCharsets.UTF_8)
-        val rowPattern = Regex(
-            """<tr id="([^"]+)">\s*<td[^>]*>([^<]+)</td>""",
-            RegexOption.DOT_MATCHES_ALL
-        )
-        val devices = rowPattern.findAll(fiHtml)
-            .map { Triple(it.groupValues[2].trim(), "${it.groupValues[1]}_beta", it.groupValues[1]) }
-            .toList()
-
-        if (devices.isEmpty()) return PifFetchResult.Error("No beta devices found")
-
-        val (model, product, device) = devices[Random.nextInt(devices.size)]
-        Log.d(TAG, "Selected device: $model ($product)")
-
-        val flashHtml = URL(FLASH_URL).readText(StandardCharsets.UTF_8)
-        val apiKey = Regex("""AIza[0-9A-Za-z_-]{35}""").find(flashHtml)?.value
-            ?: return PifFetchResult.Error("Failed to extract Flash Tool API key")
-
         val buildsUrl = "$FLASH_API?product=$product&key=$apiKey"
         val buildsConn = URL(buildsUrl).openConnection().apply {
             setRequestProperty("Referer", FLASH_URL)
@@ -624,83 +914,212 @@ private fun fetchPifFromGoogle(): PifFetchResult {
             readTimeout = 15000
         }
         val buildsJson = buildsConn.getInputStream().use { it.readBytes().toString(StandardCharsets.UTF_8) }
-
         val root = JSONObject(buildsJson)
-        val buildsArray = root.optJSONArray("flashstationBuild")
-            ?: return PifFetchResult.Error("No flashstationBuild array in Flash Tool response")
+        val buildsArray = root.optJSONArray("flashstationBuild") ?: return emptyList()
 
-        var id: String? = null
-        var incremental: String? = null
-        var androidVersion = ""
-        var canaryId: String? = null
-
+        val result = mutableListOf<CandidateBuild>()
         for (i in buildsArray.length() - 1 downTo 0) {
             val b = buildsArray.optJSONObject(i) ?: continue
             val meta = b.optJSONObject("previewMetadata") ?: continue
-            if (!meta.optBoolean("canary")) continue
-
             val rc = b.optString("releaseCandidateName")
             val bid = b.optString("buildId")
             if (rc.isEmpty() || bid.isEmpty()) continue
 
-            id = rc
-            incremental = bid
-            androidVersion = meta.optString("releaseTrackVersionName")
-            canaryId = meta.optString("id").takeIf { it.contains("canary-") }
-            break
-        }
-
-        if (id == null || incremental == null) {
-            return PifFetchResult.Error("No canary build found for $product")
-        }
-
-        val fingerprint = "google/$product/$device:CANARY/$id/$incremental:user/release-keys"
-        Log.d(TAG, "Fingerprint: $fingerprint (Android $androidVersion)")
-
-        val canaryMonth = canaryId?.let {
-            Regex("""canary-(\d{4})(\d{2})""").find(it)?.let { m ->
-                "${m.groupValues[1]}-${m.groupValues[2]}"
+            val isCanary = meta.optBoolean("canary", false)
+            val isActive = meta.optBoolean("active", true)
+            val trackId = meta.optString("id")
+            val trackName = meta.optString("releaseTrackName")
+            val release = if (isCanary) {
+                "CANARY"
+            } else {
+                Regex("""Android\s+(\d+)""").find(trackName)?.groupValues?.get(1) ?: "CANARY"
             }
-        } ?: return PifFetchResult.Error("Failed to derive canary month id")
+            result.add(
+                CandidateBuild(
+                    model = model,
+                    product = product,
+                    device = device,
+                    id = rc,
+                    incremental = bid,
+                    release = release,
+                    trackId = trackId,
+                    isCanary = isCanary,
+                    isActive = isActive
+                )
+            )
+        }
+        result
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to query FlashStation for $product: ${e.message}")
+        emptyList()
+    }
+}
 
-        val securityPatch = try {
-            val bulletinHtml = URL(PIXEL_BULLETIN_URL).readText(StandardCharsets.UTF_8)
-            Regex("""<td>($canaryMonth-\d{2})</td>""").find(bulletinHtml)?.groupValues?.get(1)
-                ?: "$canaryMonth-05"
-        } catch (e: Exception) {
-            Log.d(TAG, "Bulletin fetch failed, using estimated patch: ${e.message}")
-            "$canaryMonth-05"
+private fun selectBestBuildForDevices(
+    candidates: List<Triple<String, String, String>>,
+    apiKey: String
+): CandidateBuild? {
+    val shuffled = candidates.shuffled()
+    var fallbackNewestCanary: CandidateBuild? = null
+    var fallbackActiveBeta: CandidateBuild? = null
+
+    for ((model, product, device) in shuffled) {
+        val builds = fetchDeviceBuilds(model, product, device, apiKey)
+        if (builds.isEmpty()) continue
+
+        // Priority 1: Active Canary build (e.g. bluejay_beta canary-202611)
+        builds.firstOrNull { it.isCanary && it.isActive }?.let { return it }
+
+        // Priority 2: Newest Canary build across the series even if marked inactive
+        builds.firstOrNull { it.isCanary }?.let { candidate ->
+            val currentBest = fallbackNewestCanary?.incremental?.toLongOrNull() ?: -1L
+            val nextVal = candidate.incremental.toLongOrNull() ?: 0L
+            if (nextVal > currentBest) {
+                fallbackNewestCanary = candidate
+            }
         }
 
-        Log.d(TAG, "Security Patch: $securityPatch")
+        // Priority 3: Active Beta / QPR build if no Canary build exists at all
+        if (fallbackActiveBeta == null) {
+            fallbackActiveBeta = builds.firstOrNull { it.isActive }
+        }
+    }
 
-        val initialSdkInt = when (device) {
+    return fallbackNewestCanary ?: fallbackActiveBeta
+}
+
+private fun derivePatchMonth(build: CandidateBuild): String? {
+    Regex("""canary-(\d{4})(\d{2})""").find(build.trackId)?.let { m ->
+        return "${m.groupValues[1]}-${m.groupValues[2]}"
+    }
+    Regex("""\.(\d{2})(\d{2})\d{2}\.""").find(build.id)?.let { m ->
+        return "20${m.groupValues[1]}-${m.groupValues[2]}"
+    }
+    return null
+}
+
+private fun fetchPifFromGoogle(selectedSeries: PixelSeries = PixelSeries.ALL): PifFetchResult {
+    return try {
+        Log.d(TAG, "Fetching Pixel Beta/Canary metadata (series=${selectedSeries.id})...")
+
+        val flashHtml = URL(FLASH_URL).readText(StandardCharsets.UTF_8)
+        val apiKey = extractFlashApiKey(flashHtml)
+            ?: return PifFetchResult.Error("Failed to extract Flash Tool API key")
+
+        // Discover devices from Google's version pages across all QPRs/versions
+        val discoveredByDevice = LinkedHashMap<String, Triple<String, String, String>>()
+        try {
+            val versionsHtml = URL("$GOOGLE_URL/about/versions").readText(StandardCharsets.UTF_8)
+            val knownVersions = VERSIONS_REGEX.findAll(versionsHtml)
+                .map { it.groupValues[1].toInt() }
+                .toSet()
+                .sortedDescending()
+            val maxVersion = knownVersions.firstOrNull()
+            val versions = if (maxVersion != null) listOf(maxVersion + 1) + knownVersions else emptyList()
+
+            for (version in versions) {
+                try {
+                    val latestHtml = URL("$GOOGLE_URL/about/versions/$version").readText(StandardCharsets.UTF_8)
+                    val pages = Regex(
+                        """href="(/about/versions/$version(?:/qpr(\d+))?/download(?:-ota)?)""""
+                    ).findAll(latestHtml)
+                        .map { it.groupValues[1] to (it.groupValues[2].toIntOrNull() ?: 0) }
+                        .toList()
+                    if (pages.isEmpty()) continue
+
+                    val newestQpr = pages.maxOf { it.second }
+                    val found = pages.filter { it.second == newestQpr }
+                        .map { it.first }
+                        .distinct()
+                        .mapNotNull { path ->
+                            try {
+                                parseDeviceTable(URL("$GOOGLE_URL$path").readText(StandardCharsets.UTF_8))
+                            } catch (e: Exception) {
+                                null
+                            }
+                        }
+                        .maxByOrNull { it.size }
+                        .orEmpty()
+                    found.forEach { triple ->
+                        discoveredByDevice.putIfAbsent(triple.third, triple)
+                    }
+                    if (discoveredByDevice.isNotEmpty() &&
+                        (selectedSeries == PixelSeries.ALL ||
+                            selectedSeries.devices.any { it in discoveredByDevice })
+                    ) {
+                        break
+                    }
+                } catch (_: Exception) {
+                    continue
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Version page scrape failed, using known Pixel catalog fallback: ${e.message}")
+        }
+
+        // Supplement with known Pixel catalog so older series remain available even if dropped from a new QPR page
+        DEVICE_MODEL_MAP.forEach { (dev, model) ->
+            discoveredByDevice.putIfAbsent(dev, Triple(model, "${dev}_beta", dev))
+        }
+
+        val primaryPool: List<Triple<String, String, String>> =
+            if (selectedSeries == PixelSeries.ALL) {
+                discoveredByDevice.values.toList()
+            } else {
+                selectedSeries.devices.mapNotNull { discoveredByDevice[it] }
+            }
+
+        var chosenBuild = selectBestBuildForDevices(primaryPool, apiKey)
+
+        // Cross-series fallback if the entire selected series was sunset on FlashStation
+        if (chosenBuild == null && selectedSeries != PixelSeries.ALL) {
+            Log.w(TAG, "No builds found for series ${selectedSeries.id}, falling back to other Pixel series")
+            val fallbackPool = discoveredByDevice.values.filter { it.third !in selectedSeries.devices }
+            chosenBuild = selectBestBuildForDevices(fallbackPool, apiKey)
+        }
+
+        val build = chosenBuild
+            ?: return PifFetchResult.Error("No active beta/canary build found")
+
+        val fingerprint =
+            "google/${build.product}/${build.device}:${build.release}/${build.id}/${build.incremental}:user/release-keys"
+        Log.d(TAG, "Selected: ${build.model} ($fingerprint)")
+
+        val patchMonth = derivePatchMonth(build)
+        val securityPatch = if (patchMonth != null) {
+            try {
+                val bulletinHtml = URL(PIXEL_BULLETIN_URL).readText(StandardCharsets.UTF_8)
+                Regex("""<td>($patchMonth-\d{2})</td>""").find(bulletinHtml)?.groupValues?.get(1)
+                    ?: "$patchMonth-05"
+            } catch (e: Exception) {
+                "$patchMonth-05"
+            }
+        } else {
+            "2026-11-05"
+        }
+
+        val initialSdkInt = when (build.device) {
+            "oriole", "raven" -> "31"
             "bluejay" -> "32"
             "panther", "cheetah", "lynx", "felix", "tangorpro" -> "33"
             "shiba", "husky", "akita", "tokay", "caiman", "komodo", "comet" -> "34"
-            "tegu", "stallion" -> "35"
-            "frankel", "blazer", "mustang", "rango" -> "36"
+            "tegu" -> "35"
+            "stallion", "frankel", "blazer", "mustang", "rango" -> "36"
             "cubs", "grizzly", "kodiak", "yogi" -> "37"
             else -> "37"
         }
 
         val pifJson = JSONObject().apply {
             put("MANUFACTURER", "Google")
-            put("MODEL", model)
-            put("PRODUCT", product)
-            put("DEVICE", device)
+            put("MODEL", build.model)
+            put("PRODUCT", build.product)
+            put("DEVICE", build.device)
             put("FINGERPRINT", fingerprint)
             put("SECURITY_PATCH", securityPatch)
             put("DEVICE_INITIAL_SDK_INT", initialSdkInt)
-            put("spoofBuild", "true")
-            put("spoofProps", "true")
-            put("spoofProvider", "false")
-            put("spoofSignature", "false")
-            put("spoofVendingBuild", "true")
-            put("spoofVendingSdk", "false")
         }
 
-        PifFetchResult.Success(model, pifJson)
+        PifFetchResult.Success(build.model, pifJson)
     } catch (e: Exception) {
         Log.e(TAG, "Canary fetch failed", e)
         PifFetchResult.Error("Failed to fetch canary PIF: ${e.message}")

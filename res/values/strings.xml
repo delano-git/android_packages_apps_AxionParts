@@ -478,7 +478,17 @@
     
     <!-- Multitasking Screen -->
     <string name="multitasking">Multitasking</string>
-    <string name="multitasking_summary">Sidebar &amp; PC mode</string>
+    <string name="multitasking_summary">Sidebar, PC mode &amp; app orientation</string>
+    <string name="app_orientation">App orientation</string>
+    <string name="app_orientation_summary">Choose which way each app can rotate</string>
+    <string name="app_orientation_description">Apps normally decide for themselves how they can rotate. Choose Custom to let an app use only the orientations you pick, even if it locks itself to portrait or landscape.</string>
+    <string name="app_orientation_follow_app">Follow app (default)</string>
+    <string name="app_orientation_custom">Custom</string>
+    <string name="app_orientation_0">0 degrees</string>
+    <string name="app_orientation_90">90 degrees</string>
+    <string name="app_orientation_180">180 degrees</string>
+    <string name="app_orientation_270">270 degrees</string>
+    <string name="app_orientation_warning">Apps made for a single orientation may look stretched, and camera previews may appear sideways.</string>
     <string name="edge_features">Edge Features</string>
     <string name="sidebar">Sidebar</string>
     <string name="sidebar_summary">Quick access to your favorite apps from the edge</string>
@@ -797,6 +807,7 @@
     <string name="keywords_bravia">bravia engine, display engine, color enhancement, image, video quality, sharpening, vivid</string>
     <string name="keywords_dynamic_bar">dynamic bar, dynamic island, status bar chip, live activities, events, notification chip</string>
     <string name="keywords_essentials">essentials, quicklook, lockscreen quick look, essential notifications, disable window secure flag</string>
+    <string name="keywords_app_orientation">orientation, rotation, rotate, portrait, landscape, force rotate, per-app</string>
     <string name="keywords_multitasking">multitasking, sidebar, pc mode</string>
     <string name="keywords_themes">themes, theme store, icons, shapes, styles, waveforms</string>
     <string name="keywords_gamespace">gamespace, gaming mode, gaming overlay, game booster</string>

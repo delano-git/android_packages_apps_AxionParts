@@ -164,6 +164,13 @@ object FeatureRegistry {
             action = "com.android.axion.axionparts.action.MULTITASKING"
         ),
         PartFeature(
+            key = "app_orientation_settings",
+            titleRes = R.string.app_orientation,
+            summaryRes = R.string.app_orientation_summary,
+            keywordsRes = R.string.keywords_app_orientation,
+            action = "com.android.axion.axionparts.action.APP_ORIENTATION"
+        ),
+        PartFeature(
             key = "dual_apps_settings",
             titleRes = R.string.dual_apps,
             summaryRes = R.string.dual_apps_summary,

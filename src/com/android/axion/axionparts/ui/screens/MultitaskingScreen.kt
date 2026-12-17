@@ -88,11 +88,15 @@ fun MultitaskingScreen(onBackClick: (() -> Unit)? = null) {
                     MultitaskingContent(
                         modifier = Modifier.padding(innerPadding),
                         onNavigateToPcMode = { currentSubScreen = "pcmode" },
+                        onNavigateToAppOrientation = { currentSubScreen = "app_orientation" },
                     )
                 }
             }
             "pcmode" -> {
                 PcModeScreen(onBackClick = { currentSubScreen = null })
+            }
+            "app_orientation" -> {
+                AppOrientationScreen(onBackClick = { currentSubScreen = null })
             }
         }
     }
@@ -102,6 +106,7 @@ fun MultitaskingScreen(onBackClick: (() -> Unit)? = null) {
 private fun MultitaskingContent(
     modifier: Modifier = Modifier,
     onNavigateToPcMode: () -> Unit = {},
+    onNavigateToAppOrientation: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -144,6 +149,24 @@ private fun MultitaskingContent(
                 iconTint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FeatureCard(
+                title = stringResource(R.string.app_orientation),
+                subtitle = stringResource(R.string.app_orientation_summary),
+                icon = Icons.Filled.ScreenRotation,
+                onClick = onNavigateToAppOrientation,
+                illustrationColor = MaterialTheme.colorScheme.secondaryContainer,
+                iconTint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.weight(1f))
         }
 
         Spacer(modifier = Modifier.height(32.dp))

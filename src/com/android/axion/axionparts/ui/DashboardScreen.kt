@@ -509,6 +509,7 @@ private fun DetailScreen(
                 onNavigateToAppPicker = onNavigateToAppPicker,
             )
         "multitasking" -> MultitaskingScreen(onBackClick = onBackClick)
+        "app_orientation" -> AppOrientationScreen(onBackClick = onBackClick)
         "dual_apps" -> DualAppsScreen(onBackClick = onBackClick)
         "device_extras" -> DeviceExtrasScreen(onBackClick = onBackClick)
     }
@@ -572,6 +573,7 @@ private fun DetailPaneContent(
                 onNavigateToAppPicker = onNavigateToAppPicker,
             )
         "multitasking" -> MultitaskingScreen(onBackClick = onClose)
+        "app_orientation" -> AppOrientationScreen(onBackClick = onClose)
         "dual_apps" -> DualAppsScreen(onBackClick = onClose)
         "device_extras" -> DeviceExtrasScreen(onBackClick = onClose)
     }

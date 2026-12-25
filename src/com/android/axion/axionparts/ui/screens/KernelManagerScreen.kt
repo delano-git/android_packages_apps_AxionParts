@@ -143,7 +143,9 @@ private fun KernelManagerContent(modifier: Modifier = Modifier) {
         (0 until resolvedClusterCount).map { index ->
             val role = clusterRole(index, resolvedClusterCount)
             val availableFreqs = clusterAvailableFreqs.getOrNull(index).orEmpty()
-            val coresStr = flow.getString(clusterCoresKey(index))
+            val coresStr =
+                flow.getString("ax_cpu_cluster_${index}_cores")
+                    .ifEmpty { flow.getString(clusterCoresKey(index, resolvedClusterCount)) }
             val coreLabel = if (coresStr.isNotEmpty()) formatCoresLabel(coresStr) else ""
             ClusterConfig(
                 name =
@@ -206,8 +208,13 @@ private fun ClusterGroup(
     onKernelControlsChanged: () -> Unit,
 ) {
     val secureFlow = rememberSettingsFlow(SettingsType.SECURE)
-    val minDefault = cluster.availableFreqs.firstOrNull() ?: 0
-    val maxDefault = cluster.maxFreq
+    val minDefault =
+        cluster.minControl?.currentValue?.takeIf { it > 0 }
+            ?: cluster.availableFreqs.firstOrNull()
+            ?: 0
+    val maxDefault =
+        cluster.maxControl?.currentValue?.takeIf { it > 0 }
+            ?: cluster.maxFreq
     val currentMinFreq by rememberSettingInt(cluster.minFreqKey, SettingsType.SECURE, minDefault)
     val currentMaxFreq by rememberSettingInt(cluster.maxFreqKey, SettingsType.SECURE, maxDefault)
 
@@ -313,15 +320,15 @@ private fun KernelFrequencyPreference(
 }
 
 private fun String.toFrequencyList(): List<Int> =
-    split(",").mapNotNull { it.trim().toIntOrNull() }
+    split(',', ' ').mapNotNull { it.trim().toIntOrNull() }
 
 private fun clusterFreqsKey(index: Int): String =
     "$CPU_CLUSTER_FREQS_PREFIX$index$CPU_CLUSTER_FREQS_SUFFIX"
 
-private fun clusterCoresKey(index: Int): String = when (index) {
-    0 -> "ax_cpu_small_cores"
-    1 -> "ax_cpu_big_cores"
-    2 -> "ax_cpu_prime_cores"
+private fun clusterCoresKey(index: Int, clusterCount: Int): String = when {
+    index == 0 -> "ax_cpu_small_cores"
+    isPrimeCluster(index, clusterCount) -> "ax_cpu_prime_cores"
+    index == 1 -> "ax_cpu_big_cores"
     else -> "ax_cpu_cluster_${index}_cores"
 }
 
@@ -416,8 +423,8 @@ private fun GpuGroup(
     val maxFreq = availableFreqs.maxOrNull() ?: maxControl.defaultValue
 
     val secureFlow = rememberSettingsFlow(SettingsType.SECURE)
-    val currentMinFreq by rememberSettingInt(minControl.id, SettingsType.SECURE, minControl.defaultValue)
-    val currentMaxFreq by rememberSettingInt(maxControl.id, SettingsType.SECURE, maxControl.defaultValue)
+    val currentMinFreq by rememberSettingInt(minControl.id, SettingsType.SECURE, minControl.currentValue)
+    val currentMaxFreq by rememberSettingInt(maxControl.id, SettingsType.SECURE, maxControl.currentValue)
 
     LaunchedEffect(currentMinFreq, currentMaxFreq) {
         if (currentMinFreq > currentMaxFreq) {
@@ -437,7 +444,7 @@ private fun GpuGroup(
                 label = stringResource(R.string.minimum_frequency),
                 availableFreqs = availableFreqs,
                 maxFreq = maxFreq,
-                defaultValue = minControl.defaultValue,
+                defaultValue = minControl.currentValue,
                 maxSelectableFreq = effectiveMaxForMin,
                 onCommit = { setKernelControl(kernelManager, minControl, it, onKernelControlsChanged) },
             )
@@ -448,7 +455,7 @@ private fun GpuGroup(
                 label = stringResource(R.string.maximum_frequency),
                 availableFreqs = availableFreqs,
                 maxFreq = maxFreq,
-                defaultValue = maxControl.defaultValue,
+                defaultValue = maxControl.currentValue,
                 minSelectableFreq = effectiveMinForMax,
                 onCommit = { setKernelControl(kernelManager, maxControl, it, onKernelControlsChanged) },
             )
@@ -468,8 +475,8 @@ private fun GovernorPreference(
         return
     }
     val secureFlow = rememberSettingsFlow(SettingsType.SECURE)
-    val savedGov by rememberSettingInt(control.id, SettingsType.SECURE, control.defaultValue)
-    val currentGov = if (savedGov in values) savedGov else control.defaultValue
+    val savedGov by rememberSettingInt(control.id, SettingsType.SECURE, control.currentValue)
+    val currentGov = if (savedGov in values) savedGov else control.currentValue
     val currentLabel = labels.getOrNull(values.indexOf(currentGov)) ?: labels.first()
     ListPreference(
         title = stringResource(R.string.cpu_governor),

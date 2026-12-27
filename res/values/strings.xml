@@ -489,6 +489,11 @@
     <string name="app_orientation_180">180 degrees</string>
     <string name="app_orientation_270">270 degrees</string>
     <string name="app_orientation_warning">Apps made for a single orientation may look stretched, and camera previews may appear sideways.</string>
+    <string name="open_apps_in_windows">Open apps in windows</string>
+    <string name="open_apps_in_windows_summary">Apps open in windows you can move and resize instead of full screen</string>
+    <string name="open_apps_in_windows_off">Off</string>
+    <string name="open_apps_in_windows_keyboard">When a keyboard with a touchpad is attached</string>
+    <string name="open_apps_in_windows_always">Always</string>
     <string name="edge_features">Edge Features</string>
     <string name="sidebar">Sidebar</string>
     <string name="sidebar_summary">Quick access to your favorite apps from the edge</string>

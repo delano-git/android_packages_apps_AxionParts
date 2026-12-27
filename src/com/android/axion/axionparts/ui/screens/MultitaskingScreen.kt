@@ -17,6 +17,7 @@
 package com.android.axion.axionparts.ui.screens
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -52,6 +53,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.axion.axionparts.R
 import com.android.axion.axionparts.ui.components.FeatureCard
+import com.android.axion.compose.preferences.PreferenceGroup
+import com.android.axion.compose.preferences.SecureListPreference
 import com.android.axion.compose.scaffold.AxionScaffold
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -169,6 +172,33 @@ private fun MultitaskingContent(
             Spacer(modifier = Modifier.weight(1f))
         }
 
+        if (canOpenAppsInWindows(context)) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PreferenceGroup {
+                item {
+                    SecureListPreference(
+                        key = "desktop_mode_on_keyboard",
+                        title = stringResource(R.string.open_apps_in_windows),
+                        summary = stringResource(R.string.open_apps_in_windows_summary),
+                        options =
+                            listOf(
+                                "0" to stringResource(R.string.open_apps_in_windows_off),
+                                "1" to stringResource(R.string.open_apps_in_windows_keyboard),
+                                "2" to stringResource(R.string.open_apps_in_windows_always),
+                            ),
+                        defaultValue = "0",
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(32.dp))
     }
 }
+
+private fun canOpenAppsInWindows(context: Context) =
+    context.resources.getBoolean(com.android.internal.R.bool.config_isDesktopModeSupported) &&
+        context.resources.getBoolean(
+            com.android.internal.R.bool.config_canInternalDisplayHostDesktops
+        )

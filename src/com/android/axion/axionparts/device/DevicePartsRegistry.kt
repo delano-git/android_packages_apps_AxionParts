@@ -68,10 +68,7 @@ data class DevicePartEntry(
     val iconTintable: Boolean,
 ) {
     fun buildLaunchIntent(): Intent =
-        Intent(intentAction).apply {
-            component = componentName
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        Intent(intentAction).apply { component = componentName }
 }
 
 object DevicePartsRegistry {

@@ -27,9 +27,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +40,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
@@ -50,12 +55,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.android.axion.axionparts.R
 import com.android.axion.axionparts.ui.components.FeatureCard
+import com.android.axion.compose.preferences.BasePreference
 import com.android.axion.compose.preferences.PreferenceGroup
-import com.android.axion.compose.preferences.SecureListPreference
+import com.android.axion.compose.preferences.rememberSecureSettingStringState
 import com.android.axion.compose.scaffold.AxionScaffold
+
+private const val WINDOW_MODE_KEY = "desktop_mode_on_keyboard"
+private val WINDOW_MODES =
+    linkedMapOf(
+        "0" to R.string.open_apps_in_windows_off,
+        "1" to R.string.open_apps_in_windows_keyboard,
+        "2" to R.string.open_apps_in_windows_always,
+    )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -92,6 +107,7 @@ fun MultitaskingScreen(onBackClick: (() -> Unit)? = null) {
                         modifier = Modifier.padding(innerPadding),
                         onNavigateToPcMode = { currentSubScreen = "pcmode" },
                         onNavigateToAppOrientation = { currentSubScreen = "app_orientation" },
+                        onNavigateToAppWindows = { currentSubScreen = "app_windows" },
                     )
                 }
             }
@@ -100,6 +116,9 @@ fun MultitaskingScreen(onBackClick: (() -> Unit)? = null) {
             }
             "app_orientation" -> {
                 AppOrientationScreen(onBackClick = { currentSubScreen = null })
+            }
+            "app_windows" -> {
+                AppWindowsScreen(onBackClick = { currentSubScreen = null })
             }
         }
     }
@@ -110,6 +129,7 @@ private fun MultitaskingContent(
     modifier: Modifier = Modifier,
     onNavigateToPcMode: () -> Unit = {},
     onNavigateToAppOrientation: () -> Unit = {},
+    onNavigateToAppWindows: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -157,7 +177,7 @@ private fun MultitaskingContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FeatureCard(
@@ -169,31 +189,67 @@ private fun MultitaskingContent(
                 iconTint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.weight(1f))
-        }
-
-        if (canOpenAppsInWindows(context)) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            PreferenceGroup {
-                item {
-                    SecureListPreference(
-                        key = "desktop_mode_on_keyboard",
-                        title = stringResource(R.string.open_apps_in_windows),
-                        summary = stringResource(R.string.open_apps_in_windows_summary),
-                        options =
-                            listOf(
-                                "0" to stringResource(R.string.open_apps_in_windows_off),
-                                "1" to stringResource(R.string.open_apps_in_windows_keyboard),
-                                "2" to stringResource(R.string.open_apps_in_windows_always),
-                            ),
-                        defaultValue = "0",
-                    )
-                }
+            if (canOpenAppsInWindows(context)) {
+                val (windowMode) = rememberSecureSettingStringState(WINDOW_MODE_KEY, "0")
+                FeatureCard(
+                    title = stringResource(R.string.open_apps_in_windows),
+                    subtitle =
+                        stringResource(
+                            WINDOW_MODES[windowMode] ?: R.string.open_apps_in_windows_off
+                        ),
+                    icon = Icons.Filled.PictureInPicture,
+                    onClick = onNavigateToAppWindows,
+                    illustrationColor = MaterialTheme.colorScheme.primaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
 
         Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun AppWindowsScreen(onBackClick: () -> Unit) {
+    val (windowMode, setWindowMode) = rememberSecureSettingStringState(WINDOW_MODE_KEY, "0")
+
+    AxionScaffold(
+        title = stringResource(R.string.open_apps_in_windows),
+        onBackClick = onBackClick,
+    ) { innerPadding ->
+        Column(
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.open_apps_in_windows_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PreferenceGroup(modifier = Modifier.selectableGroup()) {
+                WINDOW_MODES.forEach { (mode, label) ->
+                    item {
+                        BasePreference(
+                            title = stringResource(label),
+                            modifier =
+                                Modifier.selectable(
+                                    selected = mode == windowMode,
+                                    role = Role.RadioButton,
+                                    onClick = { setWindowMode(mode) },
+                                ),
+                            widget = { RadioButton(selected = mode == windowMode, onClick = null) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

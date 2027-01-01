@@ -35,7 +35,7 @@ class PartsSearchIndexablesProvider : SearchIndexablesProvider() {
         val cursor = MatrixCursor(projection ?: INDEXABLES_RAW_COLUMNS)
         val context = context ?: return cursor
 
-        for (feature in FeatureRegistry.FEATURES) {
+        for (feature in FeatureRegistry.FEATURES.filter { it.isAvailable(context) }) {
             val ref = arrayOfNulls<Any>(INDEXABLES_RAW_COLUMNS.size)
             ref[COLUMN_INDEX_RAW_TITLE] = context.getString(feature.titleRes)
             ref[COLUMN_INDEX_RAW_SUMMARY_ON] = context.getString(feature.summaryRes)

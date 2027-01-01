@@ -41,6 +41,7 @@ class DashboardActivity : ComponentActivity() {
             "com.android.axion.axionparts.action.SOUND" -> "sound"
             "com.android.axion.axionparts.action.GESTURES" -> "gestures"
             "com.android.axion.axionparts.action.PCMODE" -> "pcmode"
+            "com.android.axion.axionparts.action.DESKTOP_MODE" -> "desktop_mode"
             "com.android.axion.axionparts.action.PERFORMANCE" -> "performance"
             "com.android.axion.axionparts.action.TRICKYSTORE" -> "trickystore"
             "com.android.axion.axionparts.action.PLAYINTEGRITYFIX" -> "playintegrityfix"

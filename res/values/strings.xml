@@ -509,6 +509,22 @@
     
     <!-- PC Mode Settings -->
     <string name="pc_mode">PC Mode</string>
+    <string name="desktop_mode">Desktop mode</string>
+    <string name="desktop_mode_summary">App windows, taskbar and PC mode</string>
+    <string name="desktop_mode_off">Off</string>
+    <string name="desktop_mode_windows">Windows</string>
+    <string name="desktop_mode_taskbar">Taskbar</string>
+    <string name="open_apps_in_windows">Open apps in windows</string>
+    <string name="open_apps_in_windows_summary">Apps open in windows you can move and resize instead of full screen</string>
+    <string name="open_apps_in_windows_keyboard">When a keyboard with a touchpad is attached</string>
+    <string name="open_apps_in_windows_always">Always</string>
+    <string name="app_handle_style">App handle style</string>
+    <string name="app_handle_style_summary">The handle at the top of full screen apps that opens the window options</string>
+    <string name="app_handle_style_pill">Pill</string>
+    <string name="app_handle_style_hidden">Hidden</string>
+    <string name="app_handle_style_dots">Three dots</string>
+    <string name="taskbar_recent_apps">Recent apps in taskbar</string>
+    <string name="taskbar_recent_apps_summary">How many recent apps to show next to your pinned apps</string>
     <string name="pc_mode_settings">PC Mode Settings</string>
     <string name="pc_mode_summary">Configure screen resolution and behavior</string>
     <string name="pc_mode_title">PC Mode</string>
@@ -808,6 +824,7 @@
     <string name="keywords_dynamic_bar">dynamic bar, dynamic island, status bar chip, live activities, events, notification chip</string>
     <string name="keywords_essentials">essentials, quicklook, lockscreen quick look, essential notifications, essential contacts, disable window secure flag</string>
     <string name="keywords_app_orientation">orientation, rotation, rotate, portrait, landscape, force rotate, per-app</string>
+    <string name="keywords_desktop_mode">desktop mode, windows, freeform, resize, app handle, taskbar, recent apps</string>
     <string name="keywords_multitasking">multitasking, sidebar, pc mode</string>
     <string name="keywords_themes">themes, theme store, icons, shapes, styles, waveforms</string>
     <string name="keywords_gamespace">gamespace, gaming mode, gaming overlay, game booster</string>

@@ -16,7 +16,9 @@
 
 package com.android.axion.axionparts.search
 
+import android.content.Context
 import com.android.axion.axionparts.R
+import com.android.axion.axionparts.ui.screens.supportsDesktopMode
 
 data class PartFeature(
     val key: String,
@@ -25,7 +27,8 @@ data class PartFeature(
     val keywordsRes: Int,
     val action: String,
     val targetPackage: String? = null,
-    val targetClass: String? = null
+    val targetClass: String? = null,
+    val isAvailable: (Context) -> Boolean = { true }
 )
 
 object FeatureRegistry {
@@ -162,6 +165,14 @@ object FeatureRegistry {
             summaryRes = R.string.multitasking_summary,
             keywordsRes = R.string.keywords_multitasking,
             action = "com.android.axion.axionparts.action.MULTITASKING"
+        ),
+        PartFeature(
+            key = "desktop_mode_settings",
+            titleRes = R.string.desktop_mode,
+            summaryRes = R.string.desktop_mode_summary,
+            keywordsRes = R.string.keywords_desktop_mode,
+            action = "com.android.axion.axionparts.action.DESKTOP_MODE",
+            isAvailable = ::supportsDesktopMode
         ),
         PartFeature(
             key = "app_orientation_settings",

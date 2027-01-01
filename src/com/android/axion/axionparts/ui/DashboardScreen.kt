@@ -475,6 +475,7 @@ private fun DetailScreen(
         "playintegrityfix" -> PlayIntegrityFixScreen(onBackClick = onBackClick)
         "appspoofing", "gamespoofing" -> AppSpoofingScreen(onBackClick = onBackClick)
         "pcmode" -> PcModeScreen(onBackClick = onBackClick)
+        "desktop_mode" -> DesktopModeScreen(onBackClick = onBackClick)
         "routines" -> RoutinesScreen(onBackClick = onBackClick)
         "performance" ->
             PerformanceScreen(
@@ -539,6 +540,7 @@ private fun DetailPaneContent(
         "playintegrityfix" -> PlayIntegrityFixScreen(onBackClick = onClose)
         "appspoofing", "gamespoofing" -> AppSpoofingScreen(onBackClick = onClose)
         "pcmode" -> PcModeScreen(onBackClick = onClose)
+        "desktop_mode" -> DesktopModeScreen(onBackClick = onClose)
         "routines" -> RoutinesScreen(onBackClick = onClose)
         "performance" ->
             PerformanceScreen(

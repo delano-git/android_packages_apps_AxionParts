@@ -88,12 +88,16 @@ fun MultitaskingScreen(onBackClick: (() -> Unit)? = null) {
                     MultitaskingContent(
                         modifier = Modifier.padding(innerPadding),
                         onNavigateToPcMode = { currentSubScreen = "pcmode" },
+                        onNavigateToDesktopMode = { currentSubScreen = "desktop_mode" },
                         onNavigateToAppOrientation = { currentSubScreen = "app_orientation" },
                     )
                 }
             }
             "pcmode" -> {
                 PcModeScreen(onBackClick = { currentSubScreen = null })
+            }
+            "desktop_mode" -> {
+                DesktopModeScreen(onBackClick = { currentSubScreen = null })
             }
             "app_orientation" -> {
                 AppOrientationScreen(onBackClick = { currentSubScreen = null })
@@ -106,6 +110,7 @@ fun MultitaskingScreen(onBackClick: (() -> Unit)? = null) {
 private fun MultitaskingContent(
     modifier: Modifier = Modifier,
     onNavigateToPcMode: () -> Unit = {},
+    onNavigateToDesktopMode: () -> Unit = {},
     onNavigateToAppOrientation: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -140,15 +145,27 @@ private fun MultitaskingContent(
                 iconTint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            FeatureCard(
-                title = stringResource(R.string.pc_mode_settings),
-                subtitle = stringResource(R.string.pc_mode_summary),
-                icon = Icons.Filled.DesktopWindows,
-                onClick = onNavigateToPcMode,
-                illustrationColor = MaterialTheme.colorScheme.tertiaryContainer,
-                iconTint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
+            if (supportsDesktopMode(context)) {
+                FeatureCard(
+                    title = stringResource(R.string.desktop_mode),
+                    subtitle = stringResource(R.string.desktop_mode_summary),
+                    icon = Icons.Filled.DesktopWindows,
+                    onClick = onNavigateToDesktopMode,
+                    illustrationColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                FeatureCard(
+                    title = stringResource(R.string.pc_mode_settings),
+                    subtitle = stringResource(R.string.pc_mode_summary),
+                    icon = Icons.Filled.DesktopWindows,
+                    onClick = onNavigateToPcMode,
+                    illustrationColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
